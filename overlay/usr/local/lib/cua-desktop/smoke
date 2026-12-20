@@ -1,0 +1,44 @@
+#!/bin/bash
+# Exercise the live session without using an existing browser profile.
+set -euo pipefail
+xdpyinfo -queryExtensions | grep -E 'XInputExtension|XTEST|DAMAGE'
+dbus-send --session --print-reply --dest=org.a11y.Bus /org/a11y/bus org.a11y.Bus.GetAddress
+timeout 30 ffmpeg -loglevel error -nostdin -f x11grab -i "$DISPLAY" -frames:v 1 -f null -
+echo 'Screen capture OK'
+systemctl --user is-active --quiet cua-driver.service
+timeout 90 /home/cua/.local/bin/cua-driver call list_apps '{}' | python3 -c '
+import sys
+apps = sys.stdin.read().lower()
+if "xfce" not in apps and "thunar" not in apps:
+    raise SystemExit("No XFCE application returned by list_apps")
+print("Cua Driver can see desktop apps")'
+python3 - <<'PY'
+import json, pathlib, subprocess, tempfile, time, urllib.request
+with tempfile.TemporaryDirectory() as profile:
+    path = pathlib.Path(profile)
+    label = 'CuaDesktopTest'
+    browser = subprocess.Popen(['chromium', '--user-data-dir='+profile, '--no-first-run',
+        '--no-default-browser-check','--disable-background-networking', '--remote-debugging-port=0',
+        'data:text/html,<title>'+label+'</title><button>Test</button>'], stdout=subprocess.DEVNULL)
+    try:
+        deadline = time.monotonic()+100
+        while time.monotonic()<deadline and browser.poll() is None:
+            try:
+                port = int((path/'DevToolsActivePort').read_text().splitlines()[0])
+                with urllib.request.urlopen(f'http://127.0.0.1:{port}/json/list', timeout=3) as resp:
+                    if any(t.get('title')==label for t in json.load(resp)):
+                        print('Chromium CDP discovered the test page')
+                        break
+            except (OSError, ValueError, IndexError):
+                pass
+            time.sleep(1)
+        else:
+            raise SystemExit('Chromium CDP failed to report the temporary page')
+    finally:
+        browser.terminate()
+        try:
+            browser.wait(timeout=15)
+        except subprocess.TimeoutExpired:
+            browser.kill()
+            browser.wait()
+PY

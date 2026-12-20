@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Cua Desktop
+Exec=/usr/local/lib/cua-desktop/session
+OnlyShowIn=XFCE;
+Terminal=false

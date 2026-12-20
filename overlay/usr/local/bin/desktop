@@ -1,0 +1,68 @@
+#!/usr/bin/env bash
+set -euo pipefail
+export LC_ALL=C
+share=/usr/local/share/cua-desktop
+driver=/home/cua/.local/bin/cua-driver
+packages() { dpkg-query -W -f='${binary:Package}\t${Version}\n' | sort; }
+case ${1:-help} in
+    doctor|test)
+        if [[ -z ${DISPLAY:-} || $EUID == 0 ]]; then
+            [[ -s /run/cua-desktop/desktop.env ]] || { echo 'Log into XFCE as cua first.' >&2; exit 1; }
+            exec desktop-env /usr/local/bin/desktop "$@"
+        fi
+        echo "Mode $(cat /run/cua-desktop-mode)  |  $(uname -r)"
+        xrandr --current | awk '/^Screen| connected /'
+        "$driver" --version
+        if [[ $1 == doctor ]]; then
+            systemctl --user is-active cua-driver.service
+            exec "$driver" doctor
+        fi
+        exec /usr/local/lib/cua-desktop/smoke
+        ;;
+    diff)
+        case ${2:-} in
+            --upstream) diff -u "$share/upstream.tsv" <(packages) ;;
+            '')
+                rc=0
+                (cd / && sha256sum --quiet -c "$share/config.sha256") || rc=1
+                diff -u "$share/packages.tsv" <(packages) || rc=1
+                expected=$(awk -F= '$1=="DRIVER" {print $2}' "$share/upstream.lock")
+                [[ $("$driver" --version) == "cua-driver $expected" ]] || { echo "Driver differs from $expected"; rc=1; }
+                if (( rc == 0 )); then echo 'Managed files, installed packages and Cua Driver match this build.'; fi
+                exit "$rc"
+                ;;
+            *) diff -u "$2" <(desktop fingerprint) ;;
+        esac
+        ;;
+    fingerprint)
+        packages
+        "$driver" --version
+        (cd / && xargs -d '\n' sha256sum <"$share/files")
+        ;;
+    update)
+        src=$(realpath "${2:-.}")
+        [[ -f $src/scripts/apply.sh && -f $src/upstream.lock ]] || {
+            echo 'Run desktop update from a trusted checkout of cua-desktop.' >&2; exit 2; }
+        sudo bash "$src/scripts/apply.sh" "$src"
+        echo 'Desktop files and Driver updated. Reboot to load all changes.'
+        ;;
+    rollback)
+        [[ -s $share/previous.tar && -s $share/previous-driver ]] || {
+            echo 'No previous desktop update is saved.' >&2; exit 1; }
+        old=$(cat "$share/previous-driver")
+        [[ $old =~ ^releases/[0-9.]+-x86_64-unknown-linux-gnu$ ]]
+        [[ -x $HOME/.cua-driver/packages/$old/cua-driver ]]
+        sudo tar -C / -xpf "$share/previous.tar"
+        ln -sfn "$old" "$HOME/.cua-driver/packages/current"
+        echo 'Previous managed files and Driver restored. Reboot to apply.'
+        ;;
+    chrome)
+        file=$(mktemp /tmp/desktop-chrome-XXXXXXXX.deb)
+        trap 'rm -f "$file"' EXIT
+        curl --proto '=https' --retry 3 -fsSL https://dl.google.com/linux/direct/google-chrome-stable_current_amd64.deb -o "$file"
+        chmod 644 "$file"
+        sudo apt-get update
+        sudo apt-get install "$file"
+        ;;
+    *) echo 'desktop doctor | test | diff [--upstream|FILE] | fingerprint | update [CHECKOUT] | rollback | chrome' ;;
+esac

@@ -1,0 +1,10 @@
+[Unit]
+Description=Select local or virtual Xorg display
+Before=lightdm.service tailscaled.service cua-first-login.service
+After=systemd-tmpfiles-setup.service
+[Service]
+Type=oneshot
+ExecStart=/usr/local/lib/cua-desktop/mode
+RemainAfterExit=yes
+[Install]
+WantedBy=multi-user.target

@@ -1,0 +1,63 @@
+name: Build Cua Desktop
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish a public prerelease after the boot tests
+        required: true
+        type: boolean
+        default: false
+  push:
+    branches: [main]
+    paths: ['scripts/**', 'overlay/**', 'upstream.lock', 'tests/**', 'Makefile', '.github/workflows/build.yml']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  check:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: sudo apt-get update && sudo apt-get install -y python3-yaml shellcheck
+      - run: make check
+  image:
+    if: github.event_name != 'pull_request'
+    needs: check
+    runs-on: ubuntu-24.04
+    timeout-minutes: 105
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Prepare QEMU and disk tools
+        run: |
+          make deps
+          if test -e /dev/kvm; then sudo setfacl -m "u:$(id -un):rw" /dev/kvm; fi
+          df -h .
+      - name: Customize once and compare the two disks
+        run: make build
+      - name: Boot with UEFI and BIOS on disposable overlays
+        run: make test
+      - name: Store tested disk images for download
+        if: ${{ !inputs.publish }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: cua-desktop-amd64
+          path: dist/
+          compression-level: 0
+          retention-days: 3
+          if-no-files-found: error
+      - name: Publish tested prerelease
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.publish && github.ref == 'refs/heads/main' }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          make package
+          gh release create "build-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}" build/assets/* \
+            --target "$GITHUB_SHA" --prerelease \
+            --title "Cua Desktop • Ubuntu 24.04 • ${GITHUB_SHA:0:8}" \
+            --notes "Experimental amd64 disk. See README for joining parts, checksums and first login. QEMU tested. ThinkPad hardware still requires validation."

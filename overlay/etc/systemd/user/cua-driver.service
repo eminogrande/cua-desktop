@@ -1,0 +1,6 @@
+[Unit]
+Description=Cua Driver in the active XFCE session
+[Service]
+ExecStart=%h/.local/bin/cua-driver serve
+Restart=on-failure
+RestartSec=3

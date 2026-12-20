@@ -1,0 +1,9 @@
+[Unit]
+Description=noVNC web client on loopback
+ConditionPathExists=/run/cua-headless
+After=cua-vnc.service
+Wants=cua-vnc.service
+[Service]
+ExecStart=/usr/bin/websockify --web=/usr/share/novnc 127.0.0.1:6080 127.0.0.1:5900
+Restart=on-failure
+RestartSec=3

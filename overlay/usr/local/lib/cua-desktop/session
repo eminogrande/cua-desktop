@@ -1,0 +1,27 @@
+#!/bin/bash
+set -euo pipefail
+[[ $(id -un) == cua && -n ${DISPLAY:-} ]] || exit 0
+umask 077
+export XAUTHORITY=${XAUTHORITY:-"$HOME/.Xauthority"}
+# Preserve the upstream desktop-env interface for SSH and MCP clients.
+session=/run/cua-desktop/desktop.env
+for key in DISPLAY XAUTHORITY DBUS_SESSION_BUS_ADDRESS XDG_RUNTIME_DIR GTK_MODULES \
+    GNOME_ACCESSIBILITY QT_ACCESSIBILITY QT_LINUX_ACCESSIBILITY_ALWAYS_ON MOZ_ENABLE_ACCESSIBILITY \
+    ACCESSIBILITY_ENABLED PATH; do
+    printf '%s=%q\n' "$key" "${!key:-}"
+done >"$session.new"
+mv "$session.new" "$session"
+gsettings set org.gnome.desktop.interface toolkit-accessibility true || true
+dbus-send --session --print-reply --dest=org.a11y.Bus /org/a11y/bus \
+    org.freedesktop.DBus.Properties.Set string:org.a11y.Status string:IsEnabled variant:boolean:true || true
+systemctl --user import-environment DISPLAY XAUTHORITY XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS PATH \
+    GTK_MODULES GNOME_ACCESSIBILITY QT_ACCESSIBILITY ACCESSIBILITY_ENABLED
+systemctl --user restart cua-driver.service
+if [[ -e /run/cua-headless ]]; then
+    xset s off
+    xset -dpms || true
+    od -An -N6 -tx1 /dev/urandom | tr -d ' ' | cut -c1-8 >"$XDG_RUNTIME_DIR/vnc-password"
+    tigervncpasswd -f <"$XDG_RUNTIME_DIR/vnc-password" >"$XDG_RUNTIME_DIR/cua-vnc"
+    # Each remote service has its own restart policy.
+    systemctl --user restart cua-viewer.service cua-vnc.service cua-novnc.service
+fi

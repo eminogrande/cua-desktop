@@ -1,0 +1,44 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# A KVM console often reports a connected virtual display. An undocked
+# notebook may have none. The physical machine type wins over connector state.
+choose_mode() {
+    local override=$1 virt=$2 product=$3
+    case "$override" in
+        local|headless) echo "$override"; return ;;
+        auto|'') ;;
+        *) echo 'Mode must be auto, local or headless' >&2; return 2 ;;
+    esac
+    if [[ $product == CuaDesktopLocalTest ]]; then echo local; return; fi
+    case "$virt" in
+        kvm|qemu|amazon|google|microsoft|xen|vmware|oracle) echo headless ;;
+        *) echo local ;;
+    esac
+}
+if [[ ${BASH_SOURCE[0]} != "$0" ]]; then return; fi
+mode=$(choose_mode "$(cat /etc/cua-desktop/mode)" "$(systemd-detect-virt --vm || true)" \
+    "$(cat /sys/class/dmi/id/product_name 2>/dev/null || true)")
+echo "$mode" >/run/cua-desktop-mode
+echo "Cua Desktop mode $mode"
+# Only transient configuration changes from one boot target to another.
+: >/run/cua-xorg.conf
+: >/run/cua-audio.conf
+cat >/run/cua-lightdm.conf <<'DM'
+[Seat:*]
+greeter-session=lightdm-gtk-greeter
+user-session=xfce
+DM
+if [[ $mode == headless ]]; then
+    cp /usr/local/share/cua-desktop/dummy.conf /run/cua-xorg.conf
+    cp /usr/local/share/cua-desktop/10-cua-virtual-devices.conf /run/cua-audio.conf
+    cat >>/run/cua-lightdm.conf <<'DM'
+autologin-user=cua
+autologin-user-timeout=0
+autologin-session=xfce
+xserver-command=X -nolisten tcp -noreset -s 0 -dpms
+DM
+    /opt/cua/bin/ensure-env-token.sh
+    touch /run/cua-headless
+else
+    touch /run/cua-local
+fi
