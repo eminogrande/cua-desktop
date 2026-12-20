@@ -2,25 +2,52 @@
 
 [![Build Cua Desktop](https://github.com/eminogrande/cua-desktop/actions/workflows/build.yml/badge.svg)](https://github.com/eminogrande/cua-desktop/actions/workflows/build.yml)
 
-Use your daily XFCE desktop to watch an agent work, reproduce a failure and test the same fix on a KVM server.
+Leave a ThinkPad at home, open it from Cua Spaces and watch the same session on its physical screen. Use the same commands for a KVM server.
 
 **One Ubuntu 24.04 amd64 disk, two exports.** The build downloads [Cua’s published Linux VM](https://cua.ai/docs/cua-sdk/reference/os-image-catalog) by digest, customizes it once, then compares the qcow2 and decompressed raw disk byte for byte. Both use the `cua` account, the same generic HWE kernel, Chromium, Firefox, Cua Driver, X11, AT-SPI and PipeWire. This is an independent project.
 
 **Experimental.** Test on a spare external SSD before considering the ThinkPad’s internal drive. The supplied disk is unencrypted. The upstream EFI bootloader is unsigned. See [hardware checks](#try-the-thinkpad) before relying on it for daily use.
 
-| On boot | ThinkPad X1 Carbon Gen 7 | KVM VPS |
+**Unattended by default.** Both targets log in as `cua` and start Cua Driver, the Cua viewer, VNC, noVNC, SSH and Tailscale. Pair with Cua once per machine. Enroll in Tailscale separately if you want the SSH fallback. The public image has no preset password, personal keys or account tokens. Anyone with access to the keyboard or VM console can use the open session, including passwordless sudo on a fresh install. Automatic idle and resume locking are disabled.
+
+| Hardware | ThinkPad X1 Carbon Gen 7 | KVM VPS |
 |---|---|---|
-| Display | Native Xorg, internal panel or external monitor | Xorg dummy at 1920×1080 |
-| Sign-in | Set the first password on tty1, then sign in with LightDM | Automatic XFCE session, SSH key via cloud-init |
-| Audio | Laptop speakers, microphone and Bluetooth | Upstream virtual devices |
-| Remote handoff | Off | Cua viewer and noVNC on loopback, Tailscale available |
-| Power | Laptop power management | Virtual screen stays on |
+| Display | Native Xorg on the panel or external monitor | Xorg dummy at 1920×1080 |
+| Audio | Speakers, microphone and Bluetooth | Virtual devices |
+| Power | Stays awake on AC, requests suspend on battery lid close when undocked | Always on |
+
+## Connect with Cua Spaces
+
+1. Boot the machine and connect it to the internet. On the ThinkPad, save Wi-Fi as an automatically connecting system connection or use wired Ethernet.
+2. In an XFCE terminal as `cua`, or over SSH to the VPS as `cua`, run the following. Use a unique name such as `cua-hetzner` on the server.
+
+```bash
+desktop pair cua-thinkpad
+```
+
+3. If prompted, approve the code in your browser. On your other computer, open **Cua Spaces → Computers → cua-thinkpad → Desktop**. This shares the active screen, input, shell and files with your Cua account. There is no second desktop.
+4. Before leaving, reboot and reconnect from another network. On the ThinkPad, test again on AC with the lid closed. Keep it plugged in and ventilated. Leave the lid open if the panel disappears on your hardware.
+
+[The pairing helper](overlay/usr/local/lib/cua-desktop/pair) runs the installed [Cua host setup](https://cua.ai/docs/spaces/guides/add-a-computer) as a user service. The service loads the current XFCE display at startup. The helper enables systemd lingering for `cua` to keep it running after you disconnect SSH. To check the native connection, run `cua host status`. To stop sharing through your Cua account, use `cua host stop`. The independent SSH path below stays available.
+
+### Already running alpha.1
+
+Run these commands on each alpha.1 installation. If you have no checkout on that machine, first run `git clone https://github.com/eminogrande/cua-desktop.git`. This update keeps your data. Save your work before rebooting.
+
+```bash
+cd cua-desktop
+git pull --ff-only
+desktop update .
+sudo reboot
+```
+
+After reboot, run `desktop pair cua-thinkpad` once as `cua`. The overlay update keeps your existing password and sudo policy. It does not replace cloud-init or modify your provider data. Fresh alpha.2 disks also include Hetzner metadata detection.
 
 ## Get the disk
 
-**[Download v0.1.0-alpha.1](https://github.com/eminogrande/cua-desktop/releases/tag/v0.1.0-alpha.1)** · [Boot test log](https://github.com/eminogrande/cua-desktop/actions/runs/50588575208) · [Build from source](#build-on-debian-or-ubuntu)
+**[Download v0.1.0-alpha.2](https://github.com/eminogrande/cua-desktop/releases/tag/v0.1.0-alpha.2)** · [Boot test log](https://github.com/eminogrande/cua-desktop/actions/runs/50592378544) · [Build from source](#build-on-debian-or-ubuntu)
 
-Download [download.sh](https://github.com/eminogrande/cua-desktop/releases/download/v0.1.0-alpha.1/download.sh) to an empty directory. Review [the script](download.sh), then choose one command. It downloads the numbered parts for that target, checks each SHA-256, joins them and verifies the final file. It never flashes a drive.
+Download [download.sh](https://github.com/eminogrande/cua-desktop/releases/download/v0.1.0-alpha.2/download.sh) to an empty directory. Review [the script](download.sh), then choose one command. It downloads the numbered parts for that target, checks each SHA-256, joins them and verifies the final file. It never flashes a drive.
 
 ```bash
 bash download.sh thinkpad
@@ -28,7 +55,7 @@ bash download.sh thinkpad
 bash download.sh vps
 ```
 
-The first release passed three QEMU boots on kernel `7.0.0-44-generic`. Headless tests found a 1920×1080 display, captured the desktop, enumerated apps, created a second master pointer and discovered a local page through Chromium CDP. The local boot used a simulated display and a disposable test password. It checked the enrollment service and LightDM greeter. Test the real keyboard, screen, Wi-Fi, battery, audio and suspend on the laptop before migrating.
+The test suite boots a headless VM under UEFI and BIOS, then boots the same simulated laptop twice. Every boot checks XFCE autologin, AT-SPI, X11 capture, a second master pointer, app discovery, Chromium CDP and SSH forwarding to Cua, noVNC and VNC. The UEFI boots also use Cua’s direct loopback transport to check the host service on the active XFCE display, including after restart. The VM tests use temporary SSH keys. They cannot sign into your Cua account or Tailscale network, or verify a physical lid switch or a live Hetzner server.
 
 ### Download a recent CI build
 
@@ -61,19 +88,19 @@ make deps
 make all
 ```
 
-`make build` creates both exports in `dist/`. `make test` boots throwaway overlays on the same qcow2. CI gates downloads on three boots. Tests cover UEFI and BIOS, a simulated local login, cloud-init key import and root growth, XFCE, MPX master pointer creation, AT-SPI, capture, the Cua app list, Chromium CDP and the remote listeners.
+`make build` creates both exports in `dist/`. `make test` boots throwaway overlays on the same qcow2. CI makes the disks available after all four boots pass. Each also checks cloud-init SSH key import and automatic growth of the root filesystem.
 
 ## Try the ThinkPad
 
 1. Back up the laptop and keep the internal drive untouched. From a Linux workstation, run `zstd -d cua-desktop-24.04-amd64.raw.zst`.
 2. Use **GNOME Disks → select the spare external SSD → menu → Restore Disk Image**. Check the model, capacity and serial number. This erases the entire selected drive. Use at least 32 GB with 512-byte logical sectors.
 3. Boot the ThinkPad with **F12** and select the external SSD in UEFI mode. The stock loader requires a firmware configuration that permits unsigned boot. Keep disk recovery keys available before changing firmware settings. Disconnect any second copy of this image to avoid duplicate filesystem labels.
-4. Set the `cua` password at the first prompt, then sign in to XFCE. Open a terminal and run `desktop test`. Try Wi-Fi, both speakers and microphone, webcam, TrackPoint, Bluetooth, brightness keys and lid suspend/resume. Verify the screen locks on resume.
+4. Wait for the automatic XFCE login, then open a terminal and run `desktop test`. Try Wi-Fi, the speakers and microphone, webcam, TrackPoint, Bluetooth and brightness keys. Pair the machine and check that it reconnects after a reboot.
 5. Check `lsblk -f` and `df -h /` for the expanded root. Keep using the external SSD until you are confident about the hardware and have an independent recovery plan.
 
 ## Boot on KVM
 
-Use virtio disk and network, DHCP and at least 4 GiB of RAM. Attach your public key before first boot. Your provider must support NoCloud or ConfigDrive. For local QEMU, make a separate NoCloud ISO from a public key and use a copy of the image.
+Use virtio disk and network, DHCP and at least 4 GiB of RAM. Attach your public key before first boot. The image accepts NoCloud, ConfigDrive and Hetzner metadata. For a Hetzner Cloud trial, choose an x86 instance with public IPv4, provide your SSH public key when provisioning and check `cloud-init status --long` from the console. Networking uses NetworkManager with DHCP. Provider-specific private networks and IPv6-only configurations are untested. For local QEMU, make a separate NoCloud ISO from a public key and use a copy of the image.
 
 ```bash
 bash scripts/seed.sh ~/.ssh/id_ed25519.pub seed.iso
@@ -84,24 +111,26 @@ qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 4096 -display none -vga none 
   -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:2222-:22 -serial mon:stdio
 ```
 
-For that example, connect with `ssh -p 2222 cua@127.0.0.1`. For a VPS, substitute its address for `HOST`. Start with `ssh cua@HOST`, then run `sudo tailscale up` and sign into your tailnet if you want a private network path. The image includes the local `cua` account and no preset password, personal SSH keys or Tailscale enrollment.
+For that example connect with `ssh -p 2222 cua@127.0.0.1`. On the VPS use `ssh cua@HOST` with its actual address and run the same pairing command as on the ThinkPad.
 
-To watch or take over, run the tunnel from your own computer. Use the tailnet hostname for `HOST` after enrollment.
+## Connect over Tailscale or SSH
 
-```bash
-ssh -N -L 3211:127.0.0.1:3211 -L 6080:127.0.0.1:6080 cua@HOST
-```
+Cua Spaces works independently of this option. The local viewer and noVNC bind to loopback on both machines. They do not require opening web ports on your firewall.
 
-- Open [Cua viewer](http://127.0.0.1:3211/viewer/). For a Cua client use the environment token from `ssh cua@HOST cat /run/cua/env-token`. This token grants control of the session. Keep it private.
-- For browser takeover open [noVNC](http://127.0.0.1:6080/vnc.html). Retrieve the session password with `ssh cua@HOST cat /run/user/1000/vnc-password`.
-- Run Cua Driver through SSH with `ssh -T cua@HOST desktop-env /home/cua/.local/bin/cua-driver mcp`. For a quick read-only check use `ssh cua@HOST desktop-env /home/cua/.local/bin/cua-driver call list_apps '{}'`.
+1. On either machine, run `desktop online cua-thinkpad` or `desktop online cua-hetzner` and follow the Tailscale sign-in link. This enables [Tailscale SSH](https://tailscale.com/docs/features/tailscale-ssh). Your tailnet must permit SSH as `cua` and local port forwarding. If you use SSH keys over an existing connection, skip enrollment.
+2. On another computer in your tailnet, download [connect.sh](https://github.com/eminogrande/cua-desktop/releases/download/v0.1.0-alpha.2/connect.sh) and run `bash connect.sh cua-thinkpad` or `bash connect.sh cua-hetzner`. Use an SSH-config alias for a nonstandard port. Keep the tunnel open.
+3. In another terminal get the current password with `ssh cua@cua-thinkpad cat /run/user/1000/vnc-password`. Open [noVNC](http://127.0.0.1:6080/vnc.html?autoconnect=true). The session password changes at login.
 
-The headless account retains upstream passwordless sudo. Restrict SSH to trusted keys and protect the provider console. The hardware first-login service retires that sudo rule once the password is set. Only use trusted agents on your daily session. An agent can interact with the same windows and data you can.
+The same tunnel carries the Cua API at `http://127.0.0.1:3211`. For your own Cua client follow [Cua’s direct connection guide](https://cua.ai/docs/cua-sdk/guides/spacesd). Retrieve the per-boot token privately with `ssh cua@HOST cat /run/cua/env-token`. It grants full control. Keep it out of URLs and logs.
+
+To run Cua Driver over SSH, replace HOST with the machine name and use `ssh -T cua@HOST desktop-env /home/cua/.local/bin/cua-driver mcp`. A quick check is `ssh cua@HOST desktop-env /home/cua/.local/bin/cua-driver call list_apps '{}'`.
 
 ## Compare machines and update
 
 | Command | What it checks or changes |
 |---|---|
+| `desktop pair NAME` | Share the active desktop in Cua Spaces |
+| `desktop online NAME` | Enroll this machine in Tailscale with SSH enabled |
 | `desktop doctor` | Active display, kernel, Driver service and upstream diagnostics |
 | `desktop test` | Live capture, accessibility, app discovery and an isolated local Chromium test page |
 | `desktop diff` | Managed file hashes, installed package versions and Driver version vs this build |

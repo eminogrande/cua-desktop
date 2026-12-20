@@ -16,6 +16,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
       - name: Verify successful main build and exact source revision
         id: release
         env:
@@ -44,21 +45,27 @@ jobs:
           BUILD_RUN: ${{ steps.release.outputs.run }}
         run: |
           set -euo pipefail
+          git diff --exit-code "$SOURCE" "$GITHUB_SHA" -- Makefile upstream.lock scripts overlay tests .github/workflows/build.yml
           make package
-          cp download.sh build/assets/
+          cp download.sh connect.sh build/assets/
           {
             echo 'One Ubuntu 24.04 amd64 desktop for the X1 Carbon Gen 7 and KVM. Experimental, unsigned EFI bootloader, unencrypted disk.'
             echo
-            echo "The [source](https://github.com/$GITHUB_REPOSITORY/tree/$SOURCE) passed [three QEMU boots](https://github.com/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN). Physical ThinkPad testing is still needed."
+            echo "The [source](https://github.com/$GITHUB_REPOSITORY/tree/$SOURCE) passed [four QEMU boots](https://github.com/$GITHUB_REPOSITORY/actions/runs/$BUILD_RUN). Reconnecting after a simulated ThinkPad restart passed. Physical ThinkPad, live Hetzner and Cua account testing are still needed."
             echo
-            echo 'Download the helper below, review it, then run one command in a new folder. It downloads, joins and verifies the chosen disk. It never writes a drive.'
+            echo 'Both machines automatically log in as cua and share the active XFCE desktop. Anyone at the laptop or VM console has access, including passwordless sudo on fresh installs.'
+            echo
+            echo 'Download **download.sh** below, review it, then run one command in a new folder. It downloads, joins and verifies the chosen disk. It never writes a drive.'
             echo '```bash'
             echo "bash download.sh thinkpad $TAG"
             echo "# or"
             echo "bash download.sh vps $TAG"
             echo '```'
             echo
-            echo "Read [first boot and SSH setup](https://github.com/$GITHUB_REPOSITORY#readme) before deploying. No username-specific keys are included."
+            # shellcheck disable=SC2016 # Markdown code spans, literal commands
+            echo 'Pair once from the running machine with `desktop pair cua-thinkpad` or `desktop pair cua-hetzner`. Approve the code in your browser and open the machine under Computers in Cua Spaces.'
+            echo
+            echo "See [setup, SSH access and upgrade instructions](https://github.com/$GITHUB_REPOSITORY/tree/$TAG#readme) before deploying. No personal keys or tokens are included."
           } > build/notes.md
-          gh release create "$TAG" build/assets/* --target "$SOURCE" --prerelease \
+          gh release create "$TAG" build/assets/* --target "$GITHUB_SHA" --prerelease \
             --title "Cua Desktop $TAG · Ubuntu 24.04" --notes-file build/notes.md

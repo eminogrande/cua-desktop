@@ -7,7 +7,7 @@ case "${1:-}" in
     vps) suffix=qcow2 ;;
     *) echo "Usage: bash download.sh thinkpad|vps [release-tag]" >&2; exit 2 ;;
 esac
-tag=${2:-v0.1.0-alpha.1}
+tag=${2:-v0.1.0-alpha.2}
 [[ $tag =~ ^[a-zA-Z0-9.-]+$ ]] || exit 2
 base="https://github.com/eminogrande/cua-desktop/releases/download/$tag"
 file="cua-desktop-24.04-amd64.$suffix"
