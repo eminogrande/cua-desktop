@@ -1,6 +1,5 @@
 [Unit]
 Description=Cua Spaces desktop viewer
-ConditionPathExists=/run/cua-headless
 [Service]
 ExecStart=/usr/local/bin/cua-spacesd serve --listen 127.0.0.1:3211 --quic-port 0 --token-file /run/cua/env-token
 Restart=on-failure

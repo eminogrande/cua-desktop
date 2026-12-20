@@ -1,6 +1,6 @@
 [Unit]
 Description=Select local or virtual Xorg display
-Before=lightdm.service tailscaled.service cua-first-login.service
+Before=lightdm.service tailscaled.service
 After=systemd-tmpfiles-setup.service
 [Service]
 Type=oneshot

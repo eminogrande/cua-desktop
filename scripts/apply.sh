@@ -14,6 +14,13 @@ fi
 # shellcheck source=upstream.lock
 source ./upstream.lock
 CUA_DRIVER_SHA256="$DRIVER_SHA256" bash scripts/install-driver.sh "$DRIVER"
+# Remove only retired files that this project installed in alpha.1.
+if [[ -f $share/files ]]; then
+    for path in etc/systemd/system/cua-first-login.service \
+                etc/systemd/system/tailscaled.service.d/mode.conf usr/local/lib/cua-desktop/enroll; do
+        if grep -Fxq "$path" "$share/files"; then rm -f "/$path"; fi
+    done
+fi
 cp -a --no-preserve=ownership overlay/. /
 install -m 644 upstream.lock "$share/upstream.lock"
 (cd overlay && find . -type f -printf '%P\n' | LC_ALL=C sort) >"$share/files"

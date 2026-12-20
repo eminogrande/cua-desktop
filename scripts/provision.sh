@@ -19,7 +19,7 @@ systemctl enable cua-mode.service tailscaled.service
 for svc in cua-desktop cua-audio cua-volume-helper cua-env-token-sync cua-spacesd; do
     systemctl mask "$svc.service"
 done
-[[ -x /usr/local/bin/cua-spacesd && -x /usr/bin/tigervncpasswd && -x /usr/bin/chvt ]]
+[[ -x /usr/local/bin/cua-spacesd && -x /usr/bin/tigervncpasswd && -x /usr/bin/xfconf-query ]]
 [[ -x /home/cua/.local/bin/cua-driver && -x /usr/bin/xfce4-session ]]
 [[ -e /usr/share/xsessions/xfce.desktop && -e /usr/share/novnc/vnc.html ]]
 [[ -s /boot/vmlinuz && -s /boot/initrd.img && ! -s /etc/machine-id ]]

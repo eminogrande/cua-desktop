@@ -5,6 +5,14 @@ share=/usr/local/share/cua-desktop
 driver=/home/cua/.local/bin/cua-driver
 packages() { dpkg-query -W -f='${binary:Package}\t${Version}\n' | sort; }
 case ${1:-help} in
+    online)
+        name=${2:-}
+        [[ $name =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]] || {
+            echo 'Usage: desktop online cua-thinkpad' >&2; exit 2; }
+        sudo systemctl enable --now tailscaled.service
+        sudo tailscale up --ssh --hostname="$name"
+        echo "From another device on your tailnet, run ssh cua@$name"
+        ;;
     doctor|test)
         if [[ -z ${DISPLAY:-} || $EUID == 0 ]]; then
             [[ -s /run/cua-desktop/desktop.env ]] || { echo 'Log into XFCE as cua first.' >&2; exit 1; }
@@ -64,5 +72,5 @@ case ${1:-help} in
         sudo apt-get update
         sudo apt-get install "$file"
         ;;
-    *) echo 'desktop doctor | test | diff [--upstream|FILE] | fingerprint | update [CHECKOUT] | rollback | chrome' ;;
+    *) echo 'desktop online NAME | doctor | test | diff [--upstream|FILE] | fingerprint | update [CHECKOUT] | rollback | chrome' ;;
 esac

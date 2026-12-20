@@ -1,6 +1,5 @@
 [Unit]
 Description=Share the active Xorg display on loopback
-ConditionPathExists=/run/cua-headless
 [Service]
 ExecStart=/usr/bin/x11vnc -display ${DISPLAY} -auth ${XAUTHORITY} -forever -shared -noxdamage -localhost -no6 -rfbport 5900 -rfbauth %t/cua-vnc
 Restart=always

@@ -27,18 +27,13 @@ cat >/run/cua-lightdm.conf <<'DM'
 [Seat:*]
 greeter-session=lightdm-gtk-greeter
 user-session=xfce
-DM
-if [[ $mode == headless ]]; then
-    cp /usr/local/share/cua-desktop/dummy.conf /run/cua-xorg.conf
-    cp /usr/local/share/cua-desktop/10-cua-virtual-devices.conf /run/cua-audio.conf
-    cat >>/run/cua-lightdm.conf <<'DM'
 autologin-user=cua
 autologin-user-timeout=0
 autologin-session=xfce
 xserver-command=X -nolisten tcp -noreset -s 0 -dpms
 DM
-    /opt/cua/bin/ensure-env-token.sh
-    touch /run/cua-headless
-else
-    touch /run/cua-local
+/opt/cua/bin/ensure-env-token.sh
+if [[ $mode == headless ]]; then
+    cp /usr/local/share/cua-desktop/dummy.conf /run/cua-xorg.conf
+    cp /usr/local/share/cua-desktop/10-cua-virtual-devices.conf /run/cua-audio.conf
 fi

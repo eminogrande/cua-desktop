@@ -29,6 +29,12 @@ cloud = Path('scripts/customize.sh').read_text().split("<<'CLOUD'\n")[1].split('
 config = yaml.safe_load(cloud)
 assert config['system_info']['default_user']['name']=='cua'
 assert config['ssh_pwauth'] is False and config['resize_rootfs'] is True
+assert 'Hetzner' in config['datasource_list']
+session=Path('overlay/usr/local/lib/cua-desktop/session').read_text()
+assert 'cua-headless' not in session and 'cua-local' not in session
+for name in ('viewer','vnc','novnc'):
+    assert f'cua-{name}.service' in session
+    assert 'ConditionPathExists=' not in Path(f'overlay/etc/systemd/user/cua-{name}.service').read_text()
 for f in Path('.github/workflows').glob('*.yml'):
     assert yaml.safe_load(f.read_text())['jobs']
 smoke = Path('overlay/usr/local/lib/cua-desktop/smoke').read_text()

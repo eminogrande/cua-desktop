@@ -99,11 +99,11 @@ systemctl enable NetworkManager.service systemd-resolved.service bluetooth.servi
 systemctl disable systemd-networkd.service systemd-networkd.socket \
   systemd-networkd-wait-online.service NetworkManager-wait-online.service
 
-# Import NoCloud or ConfigDrive keys into the existing cua account. Also run
+# Import NoCloud, ConfigDrive or Hetzner keys into the existing cua account. Also run
 # growpart/resizefs and create unique SSH host keys on media without a seed.
 echo 'policy: enabled' >/etc/cloud/ds-identify.cfg
 cat >/etc/cloud/cloud.cfg.d/99-cua-cloud.cfg <<'CLOUD'
-datasource_list: [NoCloud, ConfigDrive, None]
+datasource_list: [NoCloud, ConfigDrive, Hetzner, None]
 network: {config: disabled}
 system_info:
   default_user:

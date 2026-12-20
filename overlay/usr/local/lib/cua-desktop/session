@@ -17,11 +17,24 @@ dbus-send --session --print-reply --dest=org.a11y.Bus /org/a11y/bus \
 systemctl --user import-environment DISPLAY XAUTHORITY XDG_RUNTIME_DIR DBUS_SESSION_BUS_ADDRESS PATH \
     GTK_MODULES GNOME_ACCESSIBILITY QT_ACCESSIBILITY ACCESSIBILITY_ENABLED
 systemctl --user restart cua-driver.service
-if [[ -e /run/cua-headless ]]; then
-    xset s off
-    xset -dpms || true
-    od -An -N6 -tx1 /dev/urandom | tr -d ' ' | cut -c1-8 >"$XDG_RUNTIME_DIR/vnc-password"
-    tigervncpasswd -f <"$XDG_RUNTIME_DIR/vnc-password" >"$XDG_RUNTIME_DIR/cua-vnc"
-    # Each remote service has its own restart policy.
-    systemctl --user restart cua-viewer.service cua-vnc.service cua-novnc.service
-fi
+# Share the active display on both machines. Each service can restart independently.
+systemctl --user restart cua-viewer.service
+od -An -N6 -tx1 /dev/urandom | tr -d ' ' | cut -c1-8 >"$XDG_RUNTIME_DIR/vnc-password"
+tigervncpasswd -f <"$XDG_RUNTIME_DIR/vnc-password" >"$XDG_RUNTIME_DIR/cua-vnc"
+systemctl --user restart cua-vnc.service cua-novnc.service
+
+# XFCE 4.18 uses 14 for "never" on AC. Let logind handle lid events.
+# A missing optional power feature must never prevent remote access.
+power() {
+    xfconf-query -c xfce4-power-manager -p "/xfce4-power-manager/$1" -n -t "$2" -s "$3" || true
+}
+power inactivity-on-ac uint 14
+power blank-on-ac int 0
+power dpms-on-ac-sleep uint 0
+power dpms-on-ac-off uint 0
+power lock-screen-suspend-hibernate bool false
+power logind-handle-lid-switch bool true
+xfconf-query -c xfce4-screensaver -p /saver/idle-activation/enabled -n -t bool -s false || true
+xfconf-query -c xfce4-screensaver -p /lock/sleep-activation -n -t bool -s false || true
+xset s off || true
+xset -dpms || true
