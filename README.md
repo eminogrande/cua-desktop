@@ -18,9 +18,25 @@ Use your daily XFCE desktop to watch an agent work, reproduce a failure and test
 
 ## Get the disk
 
+**[Download v0.1.0-alpha.1](https://github.com/eminogrande/cua-desktop/releases/tag/v0.1.0-alpha.1)** · [Boot test log](https://github.com/eminogrande/cua-desktop/actions/runs/50588575208) · [Build from source](#build-on-debian-or-ubuntu)
+
+Download [download.sh](https://github.com/eminogrande/cua-desktop/releases/download/v0.1.0-alpha.1/download.sh) to an empty directory. Review [the script](download.sh), then choose one command. It downloads the numbered parts for that target, checks each SHA-256, joins them and verifies the final file. It never flashes a drive.
+
+```bash
+bash download.sh thinkpad
+# or
+bash download.sh vps
+```
+
+The first release passed three QEMU boots on kernel `7.0.0-44-generic`. Headless tests found a 1920×1080 display, captured the desktop, enumerated apps, created a second master pointer and discovered a local page through Chromium CDP. The local boot used a simulated display and a disposable test password. It checked the enrollment service and LightDM greeter. Test the real keyboard, screen, Wi-Fi, battery, audio and suspend on the laptop before migrating.
+
+### Download a recent CI build
+
 1. Open [Build Cua Desktop](https://github.com/eminogrande/cua-desktop/actions/workflows/build.yml). Choose a successful image run and download **cua-desktop-amd64** from **Artifacts**. GitHub requires sign-in. The artifact expires after three days.
 2. Extract the ZIP in a new directory and run `sha256sum -c SHA256SUMS`.
 3. Use `cua-desktop-24.04-amd64.qcow2` for KVM or `cua-desktop-24.04-amd64.raw.zst` for physical media.
+
+### Publish or assemble a release
 
 Maintainers can choose **Run workflow → main → Publish a public prerelease**. [Release downloads](https://github.com/eminogrande/cua-desktop/releases) use numbered files to fit GitHub’s per-file limit. In an empty directory with all the parts and checksum files, run
 
@@ -68,7 +84,7 @@ qemu-system-x86_64 -enable-kvm -cpu host -smp 2 -m 4096 -display none -vga none 
   -nic user,model=virtio-net-pci,hostfwd=tcp:127.0.0.1:2222-:22 -serial mon:stdio
 ```
 
-For that example, connect with `ssh -p 2222 cua@127.0.0.1`. For a VPS, substitute its address for `HOST`. Start with `ssh cua@HOST`, then run `sudo tailscale up` and sign into your tailnet if you want a private network path. The disk contains no owner account, SSH keys or Tailscale state.
+For that example, connect with `ssh -p 2222 cua@127.0.0.1`. For a VPS, substitute its address for `HOST`. Start with `ssh cua@HOST`, then run `sudo tailscale up` and sign into your tailnet if you want a private network path. The image includes the local `cua` account and no preset password, personal SSH keys or Tailscale enrollment.
 
 To watch or take over, run the tunnel from your own computer. Use the tailnet hostname for `HOST` after enrollment.
 
