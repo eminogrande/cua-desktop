@@ -13,8 +13,28 @@ if "xfce" not in apps and "thunar" not in apps:
     raise SystemExit("No XFCE application returned by list_apps")
 print("Cua Driver can see desktop apps")'
 python3 - <<'PY'
-import json, pathlib, subprocess, tempfile, time, urllib.request
-with tempfile.TemporaryDirectory() as profile:
+import contextlib, errno, json, pathlib, shutil, subprocess, tempfile, time, urllib.request
+
+@contextlib.contextmanager
+def temporary_profile():
+    profile = tempfile.mkdtemp(prefix='cua-chromium-')
+    try:
+        yield profile
+    finally:
+        # Chromium workers can finish writing after their parent exits.
+        # Retry a concurrent write without hiding persistent cleanup failures.
+        for attempt in range(21):
+            try:
+                shutil.rmtree(profile)
+                break
+            except OSError as exc:
+                if not pathlib.Path(profile).exists():
+                    break
+                if attempt == 20 or exc.errno not in (errno.ENOTEMPTY, errno.ENOENT):
+                    raise
+                time.sleep(0.25)
+
+with temporary_profile() as profile:
     path = pathlib.Path(profile)
     label = 'CuaDesktopTest'
     browser = subprocess.Popen(['chromium', '--user-data-dir='+profile, '--no-first-run',

@@ -145,6 +145,29 @@ echo "Booted $actual $2 on $(uname -r), root filesystem $fs bytes"
 GUEST
 }
 
+check_pair() {
+    # Use the installed helper with Cua's offline, loopback-only transport.
+    # No account, external relay, test credentials or public listeners.
+    timeout 240 "${remote[@]}" "$host" bash -s -- "$1" <<'GUEST'
+set -euo pipefail
+export CUA_TELEMETRY=0
+if [[ $1 == 1 ]]; then
+    helper=/usr/local/lib/cua-desktop/pair
+    grep -Fq -- '--share desktop --remote' "$helper"
+    sed 's/--share desktop --remote/--share desktop --direct 127.0.0.1:3267/' "$helper" |
+        bash -s -- cua-test >/dev/null
+fi
+[[ $(loginctl show-user cua -p Linger --value) == yes ]]
+systemctl --user is-enabled --quiet cua-spacesd-host.service
+curl --retry 25 --retry-delay 2 --retry-connrefused --max-time 5 -fsS http://127.0.0.1:3267/health >/dev/null
+systemctl --user is-active --quiet cua-spacesd-host.service
+pid=$(systemctl --user show -p MainPID --value cua-spacesd-host.service)
+screen=$(desktop-env printenv DISPLAY)
+grep -zFxq "DISPLAY=$screen" "/proc/$pid/environ"
+echo "Cua host reached on XFCE display $screen on boot $1"
+GUEST
+}
+
 check_tunnel() {
     # Authenticate from the host and open exactly the paths used remotely.
     "${remote[@]}" -MNf -S tunnel -o ExitOnForwardFailure=yes \
@@ -169,6 +192,7 @@ for ((i=1; i<=boots; i++)); do
     # Reuse the same disk, UEFI variables, seed and SSH host identity.
     boot "$i"
     check_guest
+    if [[ $firmware == uefi ]]; then check_pair "$i"; fi
     check_tunnel
     "${remote[@]}" "$host" sudo -n systemd-run --quiet --on-active=3s /usr/bin/systemctl poweroff
     timeout 150 tail --pid="$vm" -f /dev/null

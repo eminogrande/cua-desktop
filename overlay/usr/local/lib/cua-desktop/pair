@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# Run once on the Cua Desktop host as cua. The approval happens in Cua Spaces.
+set -euo pipefail
+if [[ $# != 1 || ! $1 =~ ^[a-zA-Z0-9][a-zA-Z0-9._-]*$ ]]; then
+    echo 'Usage: desktop pair cua-thinkpad' >&2
+    exit 2
+fi
+[[ $(id -un) == cua ]] || { echo 'Run this as cua without sudo.' >&2; exit 1; }
+# The relay host chooses a free port during setup. Let the local viewer
+# claim its standard port first, even when SSH was available before XFCE.
+ready() {
+    [[ -s /run/cua-desktop/desktop.env ]] &&
+        curl --noproxy '*' -fsS --max-time 3 http://127.0.0.1:3211/health >/dev/null 2>&1
+}
+echo "Waiting for the active Cua desktop..."
+for ((attempt=0; attempt<60; attempt++)); do
+    if ready; then break; fi
+    sleep 2
+done
+ready || { echo 'Check systemctl --user status cua-viewer.service and retry.' >&2; exit 1; }
+# The upstream user service can start before LightDM on subsequent boots.
+# Wait for the XFCE environment, then use the actual display and session bus.
+dir="$HOME/.config/systemd/user/cua-spacesd-host.service.d"
+mkdir -p "$dir"
+cat >"$dir/50-cua-desktop.conf" <<'UNIT'
+[Service]
+EnvironmentFile=-/run/cua-desktop/desktop.env
+ExecStartPre=/usr/bin/test -s /run/cua-desktop/desktop.env
+Restart=on-failure
+RestartSec=3
+UNIT
+# Keep the user service alive when an SSH setup session disconnects.
+if [[ $(loginctl show-user cua -p Linger --value) != yes ]]; then
+    sudo loginctl enable-linger cua
+fi
+systemctl --user daemon-reload
+/usr/local/bin/cua host setup --share desktop --remote --name "$1" \
+    --runner systemd --driver-bin /usr/local/bin/cua-spacesd
+/usr/local/bin/cua host status

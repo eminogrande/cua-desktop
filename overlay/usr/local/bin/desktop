@@ -5,6 +5,7 @@ share=/usr/local/share/cua-desktop
 driver=/home/cua/.local/bin/cua-driver
 packages() { dpkg-query -W -f='${binary:Package}\t${Version}\n' | sort; }
 case ${1:-help} in
+    pair) shift; exec /usr/local/lib/cua-desktop/pair "$@" ;;
     online)
         name=${2:-}
         [[ $name =~ ^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$ ]] || {
@@ -72,5 +73,5 @@ case ${1:-help} in
         sudo apt-get update
         sudo apt-get install "$file"
         ;;
-    *) echo 'desktop online NAME | doctor | test | diff [--upstream|FILE] | fingerprint | update [CHECKOUT] | rollback | chrome' ;;
+    *) echo 'desktop pair NAME | desktop online NAME | doctor | test | diff [--upstream|FILE] | fingerprint | update [CHECKOUT] | rollback | chrome' ;;
 esac
