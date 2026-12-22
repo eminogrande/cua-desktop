@@ -142,7 +142,22 @@ From your ThinkPad, use `ssh cua@HOST desktop fingerprint > vps.txt` and `deskto
 
 To update a deployed overlay, review a trusted checkout, run `desktop update .` from that directory on both machines and reboot. `desktop rollback` restores the prior managed files and Driver symlink from the most recent update. It does not undo APT operations, new files, personal settings or a base-image replacement. Use OS backups for full recovery.
 
-To review an upstream bump, run `python3 scripts/refresh.py > build.lock` or pass a stable Driver version as its first argument. Review `diff -u upstream.lock build.lock` before replacing the lock. Rebuild and rerun all boots. APT resolves current Ubuntu and Tailscale packages at build time, so independent builds can differ. The release includes the exact package list.
+### Follow upstream Cua
+
+`upstream.lock` pins the exact Cua base disk (manifest, layer, source revision) and the Cua Driver version this image is built from. Cua publishes new disks and Driver releases on its own schedule, so check from time to time and move the lock forward deliberately. Do not edit the lock by hand.
+
+1. In a checkout, run `make upstream`. It prints `Locked` and `Current` digests. If they match, nothing to do. If not, file or reopen a GitHub issue for the bump so the work is tracked.
+2. Run `python3 scripts/refresh.py > build.lock`, or pass the Driver version you want as the first argument, for example `0.79.3`. The script refuses a disk Cua has not marked as passing. Compare the two revisions upstream to see what changed; a disk rebuild with no recipe change is low risk, a Driver release that removes tools is not. Review `diff -u upstream.lock build.lock` and only then replace `upstream.lock`. Keep the fallback version in `scripts/install-driver.sh` in step with the lock.
+3. Commit on a branch with a DCO sign-off, push it, and run **Build Cua Desktop → Run workflow → that branch** with **Publish** off. The `image` job builds the disk on the GitHub runner and boots it four times (UEFI and BIOS, headless and simulated laptop). Nothing is downloaded or flashed locally. This takes one to two hours.
+4. When the run is green, open a pull request, review the diff and merge. Merging to `main` runs the same build and boot tests again on `main`. If a boot fails, fix on the branch and rerun before merging; do not merge a red run.
+5. Decide separately whether to publish a new release. A merge alone changes the code and the next build, never the published downloads.
+
+### Update a running machine or VM
+
+An installed machine never needs the new image to follow this repository. From a trusted checkout on the machine, run `desktop update .` and reboot. This installs the Cua Driver version named in `upstream.lock` after checking its checksum, copies the managed overlay files (scripts, systemd units) and keeps a copy of the previous state; `desktop rollback` restores it. User data, the password and the sudo policy are untouched. Both the ThinkPad and a KVM VM take the same command.
+
+Two things do not arrive that way. APT packages are managed separately, so run `sudo apt-get update && sudo apt-get upgrade` for Ubuntu updates, and install by hand any package a newer release adds to `scripts/customize.sh`. Whatever Cua baked into the base disk itself, such as its kernel, Xorg and browser builds, is replaced only by flashing the new image. Back up first, because a flash erases the disk.
+APT resolves current Ubuntu and Tailscale packages at build time, so independent builds of the same lock can differ. The release includes the exact package list.
 
 ## How it works
 
