@@ -2,9 +2,9 @@
 # Install the upstream X11 CLI without launching a desktop, agent or daemon.
 # Usage inside the Ubuntu guest, as root or cua: bash install-driver.sh [version]
 set -euo pipefail
-version=${1:-${CUA_DRIVER_VERSION:-0.79.0}}
+version=${1:-${CUA_DRIVER_VERSION:-0.79.3}}
 if (( $# > 1 )) || [[ ! $version =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
-    echo 'Expected a stable Cua Driver version, e.g. 0.79.0' >&2
+    echo 'Expected a stable Cua Driver version, e.g. 0.79.3' >&2
     exit 2
 fi
 
